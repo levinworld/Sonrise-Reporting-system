@@ -227,6 +227,10 @@
   .ro-value{ font-size:15px; line-height:1.6; white-space:pre-wrap; padding-left:16px; }
   .ro-value.ro-none{ color:var(--slate-light); }
   /* Long written answers: a tidy reading box with proper paragraphs */
+  .side-input{ margin-top:8px; width:100%; padding:9px 12px; border:1.5px dashed #C9A85F; border-radius:9px; font-size:14px; background:#FFFBF0; font-family:inherit; }
+  .side-input:focus{ outline:none; border-style:solid; border-color:var(--sec,var(--gold)); }
+  table.data-table .side-input{ margin-top:4px; padding:6px 8px; font-size:12.5px; min-width:150px; }
+  .ro-note{ margin-top:4px; font-size:14px; color:var(--slate); line-height:1.5; }
   .ro-text{ max-width:880px; margin-left:16px; padding:14px 18px; background:var(--sec-tint,#EEF4F0); border-left:4px solid var(--sec,var(--forest)); border-radius:4px 10px 10px 4px; font-size:15px; line-height:1.75; color:var(--ink); }
   .ro-text p{ margin:0 0 10px; }
   .ro-text p:last-child{ margin-bottom:0; }
@@ -851,6 +855,22 @@ function formatLongText(text){
   return out.join('');
 }
 
+// ---- "Other" write-ins and select comments ---------------------------------
+// Any dropdown that offers "Other" automatically opens a short box to write the
+// category in when "Other" is picked (works in tables and plain fields, in every
+// department). A plain dropdown can also ask for a short comment once any option
+// is chosen by adding  comment: true  to the field in schemas.js.
+const isOtherValue = (v) => typeof v === 'string' && /^other\b/i.test(v.trim());
+const hasOtherOption = (opts) => Array.isArray(opts) && opts.some(isOtherValue);
+function makeSideInput(placeholder, value, onInput, disabled){
+  const el = document.createElement('input');
+  el.type = 'text'; el.className = 'side-input';
+  el.placeholder = placeholder; el.value = value || '';
+  el.disabled = !!disabled;
+  el.oninput = () => onInput(el.value);
+  return el;
+}
+
 function renderFormSections(schema, container, locked){
   container.innerHTML = '';
   CURRENT_FORM_CONTAINER = container;
@@ -988,12 +1008,29 @@ function renderField(f, schema, locked){
     input = document.createElement('input'); input.type = 'text'; input.value = formState[f.key] || '';
   }
   input.disabled = !!f.readOnly || locked;
+  // Optional short box under a dropdown: a comment (f.comment) or an "Other" write-in.
+  let syncSide = () => {};
+  if (f.type === 'select' && (f.comment || hasOtherOption(f.options))){
+    const sideKey = f.key + (f.comment ? 'Comment' : 'Other');
+    const side = makeSideInput(
+      f.comment ? `Brief comment on ${f.label.toLowerCase()}…` : 'Please specify (write in the category)…',
+      formState[sideKey], v => { formState[sideKey] = v; }, locked);
+    syncSide = () => {
+      const show = f.comment ? !!input.value : isOtherValue(input.value);
+      side.style.display = show ? '' : 'none';
+      if (!show && !f.comment){ side.value = ''; formState[sideKey] = ''; }
+    };
+    syncSide();
+    wrap._side = side;
+  }
   input.oninput = input.onchange = () => {
     formState[f.key] = (f.type === 'number') ? parseMoney(input.value) : input.value;
+    syncSide();
     updateDashboard(schema);
     applyConditionals();
   };
   wrap.appendChild(input);
+  if (wrap._side) wrap.appendChild(wrap._side);
   return wrap;
 }
 
@@ -1116,6 +1153,9 @@ function renderTable(f, schema, locked){
             };
           }
           td.appendChild(inp);
+          if (col.type === 'select' && hasOtherOption(col.options) && isOtherValue(row[col.key])){
+            td.appendChild(makeSideInput('Specify…', row[col.key + 'Other'], v => { row[col.key + 'Other'] = v; }, locked));
+          }
         }
         tr.appendChild(td);
       });
@@ -1216,7 +1256,18 @@ function renderFieldReadOnly(f){
     val.innerHTML = formatLongText(raw);
   } else {
     val.className = 'ro-value' + (empty ? ' ro-none' : '');
-    val.textContent = displayValue(raw);
+    let shown = displayValue(raw);
+    let note = '';
+    if (f.type === 'select' && !empty){
+      if (f.comment && formState[f.key + 'Comment']) note = formState[f.key + 'Comment'];
+      else if (isOtherValue(raw) && formState[f.key + 'Other']) shown = 'Other: ' + formState[f.key + 'Other'];
+    }
+    val.textContent = shown;
+    if (note){
+      const n = document.createElement('div');
+      n.className = 'ro-note'; n.textContent = 'Comment: ' + note;
+      val.appendChild(n);
+    }
   }
   wrap.appendChild(label);
   wrap.appendChild(val);
@@ -1253,8 +1304,9 @@ function renderTableReadOnly(f){
   let tbody = vals.map(row => '<tr>' + f.columns.map(col => {
     const cc = col.groupClass ? ' cell-' + col.groupClass : '';
     if (col.showIf && !col.showIf(row)) return `<td class="na${cc}">—</td>`;
-    const v = row[col.key];
+    let v = row[col.key];
     if (col.pendingText && (v === undefined || v === null || v === '')) return `<td class="pending${cc}">${col.pendingText}</td>`;
+    if (col.type === 'select' && isOtherValue(v) && row[col.key + 'Other']) v = 'Other: ' + row[col.key + 'Other'];
     return `<td class="${cc.trim()}">${displayValue(v)}</td>`;
   }).join('') + '</tr>').join('');
   table.innerHTML = '<thead>' + thead + '</thead><tbody>' + tbody + '</tbody>';
@@ -1852,6 +1904,7 @@ async function renderAdmin(){
         <div><label>Full Name</label><input id="npName" type="text"></div>
         <div><label>Email</label><input id="npEmail" type="email"></div>
         <div><label>Role Title</label><input id="npTitle" type="text" placeholder="e.g. Farm Manager"></div>
+        <div id="npPasswordWrap"><label>First password <span style="font-weight:400;color:var(--slate-light);">(optional — leave blank to auto-generate)</span></label><input id="npPassword" type="text" autocomplete="off" placeholder="at least 8 characters"></div>
         <div><label>Department (if they submit a report)</label>
           <select id="npDept"><option value="">— None —</option>
             ${DEPARTMENTS.map(d=>`<option value="${d.id}">${d.name}</option>`).join('')}
@@ -1929,9 +1982,35 @@ async function loadPeople(){
     ${people.map(p => `<tr>
       <td>${p.full_name}</td><td>${p.email}</td><td>${p.role_title || ''}</td>
       <td>${p.departments ? `<span class="pill">${p.departments.name}</span>` : ''}${p.is_leader?'<span class="pill">Leader</span>':''}${p.is_admin?'<span class="pill">Admin</span>':''}</td>
-      <td><button class="btn btn-secondary" style="padding:5px 12px;font-size:12px;" onclick="startEditPerson('${p.id}')">Edit</button></td>
+      <td style="white-space:nowrap;"><button class="btn btn-secondary" style="padding:5px 12px;font-size:12px;" onclick="startEditPerson('${p.id}')">Edit</button>
+        <button class="btn btn-secondary" style="padding:5px 12px;font-size:12px;" onclick="adminSetPassword('${p.id}')">Set password</button></td>
     </tr>`).join('')}
   </tbody></table>`;
+}
+
+// Admin override: set a new password for anyone (no need to know the old one).
+async function adminSetPassword(id){
+  const p = (window._peopleCache || []).find(x => x.id === id);
+  if (!p) return;
+  const entered = prompt(`Set a new password for ${p.full_name}.\n\nType the new password (at least 8 characters), or leave this blank to generate one automatically.`);
+  if (entered === null) return;               // cancelled
+  const msg = document.getElementById('adminMsg');
+  if (entered && entered.length < 8){ msg.innerHTML = `<div class="error-msg">The password must be at least 8 characters.</div>`; return; }
+  msg.innerHTML = 'Setting password…';
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const res = await fetch('/.netlify/functions/set-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+      body: JSON.stringify({ userId: id, password: entered || undefined }),
+    });
+    let out; try { out = await res.json(); } catch (e) { throw new Error(`Unexpected server response (status ${res.status}). Deploy netlify/functions/set-password.js first.`); }
+    if (!res.ok) throw new Error(out.error || `Request failed (status ${res.status}).`);
+    msg.innerHTML = `<div class="note-msg">New password for ${p.full_name.replace(/</g,'&lt;')}: <b>${out.password.replace(/</g,'&lt;')}</b> — share it with them directly (WhatsApp/SMS). It works immediately, and they can change it after signing in.</div>`;
+    msg.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (err) {
+    msg.innerHTML = `<div class="error-msg">${String(err.message).replace(/</g,'&lt;')}</div>`;
+  }
 }
 
 function startEditPerson(id){
@@ -1944,6 +2023,7 @@ function startEditPerson(id){
   document.getElementById('npDept').value = p.department_id || '';
   document.getElementById('npLeader').checked = !!p.is_leader;
   document.getElementById('npAdmin').checked = !!p.is_admin;
+  document.getElementById('npPasswordWrap').classList.add('hidden');
   document.getElementById('personFormTitle').textContent = `Edit ${p.full_name}`;
   document.getElementById('npSubmitBtn').textContent = 'Save Changes';
   document.getElementById('npCancelBtn').classList.remove('hidden');
@@ -1959,6 +2039,8 @@ function cancelEditPerson(){
   document.getElementById('npDept').value = '';
   document.getElementById('npLeader').checked = false;
   document.getElementById('npAdmin').checked = false;
+  document.getElementById('npPasswordWrap').classList.remove('hidden');
+  document.getElementById('npPassword').value = '';
   document.getElementById('personFormTitle').textContent = 'Add a Person';
   document.getElementById('npSubmitBtn').textContent = 'Create Account';
   document.getElementById('npCancelBtn').classList.add('hidden');
@@ -1974,6 +2056,14 @@ async function savePerson(){
     is_leader: document.getElementById('npLeader').checked,
     is_admin: document.getElementById('npAdmin').checked,
   };
+  const chosenPassword = document.getElementById('npPassword').value;
+  if (!editingPersonId && chosenPassword){
+    if (chosenPassword.length < 8){
+      document.getElementById('adminMsg').innerHTML = `<div class="error-msg">The password must be at least 8 characters.</div>`;
+      return;
+    }
+    payload.password = chosenPassword;
+  }
   if (!payload.full_name || !payload.email){
     document.getElementById('adminMsg').innerHTML = `<div class="error-msg">Name and email are required.</div>`;
     return;
@@ -2004,7 +2094,8 @@ async function savePerson(){
       msg.innerHTML = `<div class="note-msg">Saved. ${payload.full_name}'s details have been updated${out.emailChanged ? ' — their login email changed too, let them know.' : ''}.</div>`;
       cancelEditPerson();
     } else {
-      msg.innerHTML = `<div class="note-msg">Account created. Temporary password: <b>${out.tempPassword}</b> — share this with ${payload.full_name} directly (WhatsApp/SMS), they should change it after first login.</div>`;
+      msg.innerHTML = `<div class="note-msg">Account created. Password: <b>${out.tempPassword}</b> — share this with ${payload.full_name} directly (WhatsApp/SMS), they can change it after first login.</div>`;
+      document.getElementById('npPassword').value = '';
     }
     loadPeople();
   } catch (err) {

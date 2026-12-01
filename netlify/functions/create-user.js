@@ -34,10 +34,12 @@ exports.handler = async (event) => {
   }
 
   try {
-    const { full_name, email, role_title, department_id, is_leader, is_admin } = JSON.parse(event.body);
+    const { full_name, email, role_title, department_id, is_leader, is_admin, password } = JSON.parse(event.body);
     if (!full_name || !email) return { statusCode: 400, body: JSON.stringify({ error: 'Full name and email are required.' }) };
+    if (password && String(password).length < 8) return { statusCode: 400, body: JSON.stringify({ error: 'The password must be at least 8 characters.' }) };
 
-    const tempPassword = randomPassword();
+    // The admin may choose the first password; otherwise one is generated.
+    const tempPassword = password ? String(password) : randomPassword();
 
     const { data: newUser, error: createErr } = await admin.auth.admin.createUser({
       email, password: tempPassword, email_confirm: true,

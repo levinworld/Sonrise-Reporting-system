@@ -1490,12 +1490,9 @@ const SCHOOL_SCHEMA = {
         { key: 'boarderBoys', label: 'Boys', type: 'number' },
         { key: 'boarderGirls', label: 'Girls', type: 'number' },
         { key: 'boardingAttendance', label: 'Boarding Attendance', type: 'text' },
-        { key: 'healthConcerns', label: 'Health Concerns', type: 'text' },
-        { key: 'dormitoryInspections', label: 'Dormitory Inspections', type: 'text' },
-        { key: 'mealsServed', label: 'Meals Served', type: 'text' },
-        { key: 'nightRollCalls', label: 'Night Roll Calls', type: 'text' },
-        { key: 'boardingDiscipline', label: 'Discipline Issues', type: 'text' },
-        { key: 'boardingVisitors', label: 'Visitors', type: 'text' },
+        { key: 'boardingStatement', label: 'General Monthly Boarding Statement', type: 'textarea' },
+        { key: 'boardingChallenges', label: 'Boarding Challenges', type: 'textarea' },
+        { key: 'boardingRecommendations', label: 'Boarding Recommendations', type: 'textarea' },
         {
           key: 'dormitories', type: 'table', label: 'Dormitory Status',
           columns: [
@@ -1558,19 +1555,19 @@ const SCHOOL_SCHEMA = {
     {
       id: 'assets', title: '12. School Assets & Infrastructure',
       fields: [
-        { key: 'condClassrooms', label: 'Classrooms', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'] },
-        { key: 'condDormitories', label: 'Dormitories', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'] },
-        { key: 'condFurniture', label: 'Furniture', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'] },
-        { key: 'condLibrary', label: 'Library', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'] },
-        { key: 'condIctLab', label: 'ICT Lab', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'] },
-        { key: 'condPlayground', label: 'Playground', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'] },
-        { key: 'condKitchen', label: 'Kitchen', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'] },
-        { key: 'condDiningHall', label: 'Dining Hall', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'] },
-        { key: 'condToilets', label: 'Toilets', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'] },
-        { key: 'condWaterSystem', label: 'Water System', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'] },
-        { key: 'condElectricity', label: 'Electricity', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'] },
-        { key: 'condFence', label: 'Fence', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'] },
-        { key: 'condSchoolBus', label: 'School Bus', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'] },
+        { key: 'condClassrooms', label: 'Classrooms', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'], comment: true },
+        { key: 'condDormitories', label: 'Dormitories', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'], comment: true },
+        { key: 'condFurniture', label: 'Furniture', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'], comment: true },
+        { key: 'condLibrary', label: 'Library', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'], comment: true },
+        { key: 'condIctLab', label: 'ICT Lab', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'], comment: true },
+        { key: 'condPlayground', label: 'Playground', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'], comment: true },
+        { key: 'condKitchen', label: 'Kitchen', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'], comment: true },
+        { key: 'condDiningHall', label: 'Dining Hall', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'], comment: true },
+        { key: 'condToilets', label: 'Toilets', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'], comment: true },
+        { key: 'condWaterSystem', label: 'Water System', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'], comment: true },
+        { key: 'condElectricity', label: 'Electricity', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'], comment: true },
+        { key: 'condFence', label: 'Fence', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'], comment: true },
+        { key: 'condSchoolBus', label: 'School Bus', type: 'select', options: ['Excellent', 'Good', 'Fair', 'Poor'], comment: true },
         { key: 'assetsRemarks', label: 'Remarks', type: 'textarea' },
       ],
     },
@@ -1648,41 +1645,25 @@ const SCHOOL_SCHEMA = {
       ],
     },
     {
-      id: 'ministryLearners', title: '16. Ministry-supported Learners',
-      fields: [
-        {
-          key: 'ministryLearners', type: 'table', label: 'Ministry-supported Learners',
-          columns: [
-            { key: 'learner', label: 'Learner', type: 'text' },
-            { key: 'supportCategory', label: 'Support Category', type: 'select', options: ['Full Sponsorship', 'Partial Sponsorship', 'Staff Child', 'Community Child', 'Ministry Child', 'Bursary'] },
-            { key: 'supportReceived', label: 'Support Received', type: 'text' },
-            { key: 'attendance', label: 'Attendance', type: 'text' },
-            { key: 'performance', label: 'Performance', type: 'text' },
-            { key: 'concerns', label: 'Concerns', type: 'text' },
-          ],
-        },
-      ],
-    },
-    {
-      id: 'challenges', title: '17. Operational Challenges',
+      id: 'challenges', title: '16. Operational Challenges',
       fields: [
         { key: 'challenges', label: 'Academic, infrastructure, financial, staffing, learner welfare, ICT, sports, boarding challenges', type: 'textarea' },
       ],
     },
     {
-      id: 'nextMonth', title: '18. Priorities for Next Month',
+      id: 'nextMonth', title: '17. Priorities for Next Month',
       fields: [
         { key: 'nextMonthPlans', label: 'Teaching priorities, infrastructure improvements, training, sports, ICT, welfare, community engagement, support required', type: 'textarea' },
       ],
     },
     {
-      id: 'recommendations', title: '19. Recommendations',
+      id: 'recommendations', title: '18. Recommendations',
       fields: [
         { key: 'recommendations', label: 'Recommendations to Management, Finance, ICT, Transport, Farm, Medical, HR, Parents, Donors', type: 'textarea' },
       ],
     },
     {
-      id: 'declaration', title: '20. Declaration',
+      id: 'declaration', title: '19. Declaration',
       fields: [
         { key: 'declName', label: 'Principal', type: 'text', autoFill: 'submitterName', readOnly: true },
         { key: 'declDate', label: 'Date', type: 'date', autoFill: 'today', readOnly: true },
